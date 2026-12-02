@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { BookmarkCheck, ChevronRight, MessagesSquare, Repeat, Search } from "lucide-react";
+import { BookmarkCheck, Brain, ChevronRight, MessagesSquare, Repeat, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import type { Exploration } from "@/lib/schemas";
 
@@ -57,10 +57,10 @@ export function ChatsList({ chats }: { chats: Exploration[] }) {
         {matching.map((c) => {
           const inReviews = c.reviewDrafts.filter((d) => d.inReviews).length;
           return (
-            <li key={c.id}>
+            <li key={c.id} className="flex items-stretch gap-2">
               <Link
                 href={`/explore/${c.id}`}
-                className="group flex items-center gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10 transition-shadow hover:shadow-md hover:ring-primary/30"
+                className="group flex min-w-0 flex-1 items-center gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10 transition-shadow hover:shadow-md hover:ring-primary/30"
               >
                 <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                   <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
@@ -87,6 +87,15 @@ export function ChatsList({ chats }: { chats: Exploration[] }) {
                 </span>
                 <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
               </Link>
+              {c.reviewDrafts.length > 0 && (
+                <Link
+                  href={`/explore/${c.id}/quiz`}
+                  aria-label={`Quiz me on ${c.title}`}
+                  className="flex w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-xl bg-card text-xs font-medium text-primary ring-1 ring-foreground/10 transition-shadow hover:shadow-md hover:ring-primary/30"
+                >
+                  <Brain className="size-5" /> Quiz
+                </Link>
+              )}
             </li>
           );
         })}

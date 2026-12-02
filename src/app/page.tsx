@@ -213,7 +213,7 @@ export default async function JourneyHome() {
               <GraduationCap className="size-4.5" />
             </span>
             <CardTitle className="text-lg text-heading">Learning</CardTitle>
-            <CardDescription>Topics, recall, vocabulary and speaking.</CardDescription>
+            <CardDescription>Chats, recall, vocabulary and speaking.</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-1 flex-col gap-4">
             <ul className="flex flex-col gap-2 text-sm">

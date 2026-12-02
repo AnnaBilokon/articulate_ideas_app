@@ -22,8 +22,9 @@ export type GradeResponse = GradeAnswerResult & {
   keyPoints: string[];
   // Sure (confidence 3) but scored 0-2: the hypercorrection case.
   confidentMiss: boolean;
-  // When the question comes back for review.
-  dueAt: string;
+  // When the question comes back for review; null for practice that isn't
+  // scheduled (a chat's "Quiz me").
+  dueAt: string | null;
 };
 
 // Grades one answer to a recall question, saves it as an attempt, and sets

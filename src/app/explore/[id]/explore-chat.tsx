@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, BookmarkCheck, Check, GraduationCap, Lightbulb, Loader2, RefreshCw, Repeat, Trash2 } from "lucide-react";
+import { ArrowUp, BookmarkCheck, Brain, Check, Lightbulb, Loader2, RefreshCw, Repeat, Trash2 } from "lucide-react";
 import { ChatText } from "@/components/chat-text";
 import { SelectionSaver, useSaveWord } from "@/components/save-word";
 import { Badge } from "@/components/ui/badge";
@@ -121,7 +121,6 @@ export function ExploreChat({ initial }: { initial: Exploration }) {
     });
   };
 
-  const learnHref = `/topics/new?${new URLSearchParams({ title: exploration.title, q: exploration.question })}`;
   const shown = pending ? [...messages, pending] : messages;
   const fresh = exploration.reviewDrafts.filter((d) => !d.inReviews).length;
 
@@ -154,6 +153,11 @@ export function ExploreChat({ initial }: { initial: Exploration }) {
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant="secondary">{exploration.area}</Badge>
         <div className="ml-auto flex flex-wrap items-center gap-2">
+          {exploration.reviewDrafts.length > 0 && (
+            <Link href={`/explore/${exploration.id}/quiz`} className={buttonVariants({ variant: "outline" })}>
+              <Brain className="size-4" /> Quiz me
+            </Link>
+          )}
           {saveButton}
         </div>
         <p className="basis-full text-xs text-muted-foreground">
@@ -233,11 +237,6 @@ export function ExploreChat({ initial }: { initial: Exploration }) {
                   )}
                 </div>
               )}
-              <div className="flex flex-wrap items-center gap-2">
-                <Link href={learnHref} className={buttonVariants({ variant: "ghost" })}>
-                  <GraduationCap className="size-4" /> Learn it as a full topic
-                </Link>
-              </div>
             </CardContent>
           </Card>
           </SelectionSaver>

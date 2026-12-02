@@ -23,7 +23,6 @@ import {
   MoreHorizontal,
   PersonStanding,
   Receipt,
-  Plus,
   Sprout,
   Target,
   Trophy,
@@ -221,19 +220,6 @@ export function SiteHeader() {
               </Link>
             ))}
           </span>
-          {current?.id === "learning" && (
-            <Link
-              href="/topics/new"
-              className={cn(
-                "ml-1 flex items-center gap-1 rounded-full bg-primary whitespace-nowrap px-3.5 py-1.5 font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 max-sm:px-2",
-                pathname === "/topics/new" && "ring-2 ring-ring/40",
-              )}
-            >
-              <Plus className="size-4" />
-              {/* Icon only on phones, so the header stays on one line. */}
-              <span className="max-sm:sr-only">New topic</span>
-            </Link>
-          )}
           <AppearanceMenu />
         </nav>
       </div>

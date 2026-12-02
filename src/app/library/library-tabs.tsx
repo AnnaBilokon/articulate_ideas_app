@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
-// The Library's lists: topics studied, chats explored, questions saved for later, and a map of them all.
+// The Library's lists: chats, questions saved for later, and a map of them all.
+// Topics are hidden for now; their list (/library/topics) isn't linked.
 export function LibraryTabs({ current, savedCount }: { current: "topics" | "explore" | "questions" | "map"; savedCount: number }) {
   const tabs = [
-    { key: "topics", href: "/library", label: "Topics" },
     { key: "explore", href: "/library/explore", label: "Chats" },
     { key: "questions", href: "/library/questions", label: savedCount > 0 ? `Saved for later (${savedCount})` : "Saved for later" },
     { key: "map", href: "/library/map", label: "Map" },
