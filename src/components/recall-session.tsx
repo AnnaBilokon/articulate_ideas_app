@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 // the end screen shows.
 
 // href: where the question came from (a topic card, a quick fact, a chat).
-// hint: a reminder of where it came from, shown on request (a chat's note).
+// hint: a reminder of where it came from, shown on request (a chat's note or a quick fact).
 export type SessionQuestion = { id: string; text: string; topicId?: string; topicTitle?: string; href?: string; hint?: string };
 export type FirstTry = { question: SessionQuestion; attemptId: string; score: number };
 type Phase = "answer" | "grading" | "feedback";
@@ -149,12 +149,12 @@ export function RecallSession<Summary>({
           {question.hint && phase !== "feedback" &&
             (hintShown ? (
               <p className="rounded-lg bg-muted/70 px-3 py-2 text-sm leading-6 text-muted-foreground">
-                <span className="font-medium text-foreground">From your chat: </span>
+                <span className="font-medium text-foreground">Reminder: </span>
                 {question.hint}
               </p>
             ) : (
               <Button variant="ghost" size="sm" className="-mt-3 w-fit text-muted-foreground" onClick={() => setHintShown(true)}>
-                Remind me what we talked about
+                Remind me
               </Button>
             ))}
 

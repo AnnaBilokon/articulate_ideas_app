@@ -136,8 +136,8 @@ export function MaterialEditor({
                   <TriangleAlert className="size-4 text-coral-foreground" /> Rebuild everything
                 </span>
                 <span className="text-xs leading-5 text-muted-foreground">
-                  Also remakes the Topic Card, recall questions and Think deeper. Clears this topic&apos;s quiz and
-                  recall history. About $0.20.
+                  Also remakes the summary and review questions, and clears this topic&apos;s past answers. About
+                  $0.20.
                 </span>
                 <Check className="absolute top-3 right-3 size-4 text-coral-foreground opacity-0 peer-checked:opacity-100" />
               </label>

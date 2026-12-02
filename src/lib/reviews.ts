@@ -12,7 +12,8 @@ export type ReviewQuestion = {
   text: string;
   topicId: string;
   topicTitle: string;
-  href: string;
+  // Where it came from; quick facts have no page.
+  href?: string;
   lastScore: number | null;
   hint?: string;
 };
@@ -45,7 +46,7 @@ export async function reviewOverview(now: Date = new Date()): Promise<ReviewOver
     supabase.from("settings").select("daily_review_cap").eq("id", 1).maybeSingle(),
     supabase
       .from("review_state")
-      .select("due_at, last_score, recall_questions(id, text, topic_id, topics(title), quick_fact_id, quick_facts(area), exploration_id, explorations(title, note))")
+      .select("due_at, last_score, recall_questions(id, text, topic_id, topics(title), quick_fact_id, quick_facts(area, fact), exploration_id, explorations(title, note))")
       .lte("due_at", now.toISOString())
       .order("due_at"),
     supabase
@@ -69,7 +70,7 @@ export async function reviewOverview(now: Date = new Date()): Promise<ReviewOver
     }
     if (q?.quick_fact_id && q.quick_facts) {
       const area = q.quick_facts.area;
-      return [{ id: q.id, text: q.text, topicId: `quick-facts:${area}`, topicTitle: `Quick facts · ${area}`, href: `/library/facts#${q.quick_fact_id}`, lastScore: last_score }];
+      return [{ id: q.id, text: q.text, topicId: `quick-facts:${area}`, topicTitle: `Quick facts · ${area}`, lastScore: last_score, hint: q.quick_facts.fact }];
     }
     if (q?.exploration_id && q.explorations) {
       const note = exploreNoteSchema.safeParse(q.explorations.note);
