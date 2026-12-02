@@ -499,7 +499,7 @@ The learning side had grown too many screens, choices and extras; opening a topi
 - [x] 2. Reviews: no confidence step, no second try in the same session, Got it / Partly / Missed instead of a 0-5 score
 - [x] 3. Topic page: clear what it is about and the one next step; lesson, quick recall and card only, with one "Talk it through" chat in place of teach-back, the tutor and Think deeper; no quiz, pretest, per-topic challenges or term practice. New topic: one field, plus your own material if you have it
 - [x] 4. Library: Topics, Chats and Saved; Quick facts, Discover and Challenges removed
-- [ ] 5. A map of your knowledge: topics and chats as dots, tied to the ones they share a subject with
+- [x] 5. A map of your knowledge (Library > Map): topics, chats and saved ideas as dots, tied to the subjects (tags, areas) they share; it blooms out, floats gently, dots can be dragged, hover lights up ties, a tap opens one
 
 ### Speaking coach (October 2026)
 

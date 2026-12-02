@@ -11,10 +11,15 @@ const tagClasses = [
 ];
 
 // The same tag always gets the same color, on every page.
-export function tagColorClass(name: string): string {
+/** Which of the 6 tag colours a name gets (0-5). */
+export function tagColorIndex(name: string): number {
   let hash = 0;
   for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
-  return tagClasses[hash % tagClasses.length];
+  return hash % tagClasses.length;
+}
+
+export function tagColorClass(name: string): string {
+  return tagClasses[tagColorIndex(name)];
 }
 
 export function TagBadge({ name, className }: { name: string; className?: string }) {
