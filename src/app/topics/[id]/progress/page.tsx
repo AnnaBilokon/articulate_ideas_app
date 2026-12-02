@@ -1,9 +1,7 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { Brain, Repeat, Target } from "lucide-react";
+import { Repeat, Target } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
-import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { mostMissed, questionProgress, scoreTone, stageLabels, toImprove, topicStanding } from "@/lib/knowledge";
 import { db } from "@/lib/supabase";
@@ -125,12 +123,6 @@ export default async function TopicProgressPage({ params }: PageProps<"/topics/[
                 </li>
               ))}
             </ul>
-            <Link href={`/topics/${id}/quiz`} className={cn(buttonVariants({ variant: "outline" }), "w-fit")}>
-              <Brain className="size-4" /> Practise in a quiz
-            </Link>
-            <p className="-mt-2 text-xs text-muted-foreground">
-              Practice doesn&apos;t move the schedule: only answers on review days do.
-            </p>
           </CardContent>
         )}
       </Card>

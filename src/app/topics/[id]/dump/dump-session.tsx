@@ -241,8 +241,8 @@ export function DumpSession({
       </details>
 
       <div className="flex flex-wrap gap-2">
-        <Link href={`/topics/${topicId}/card`} className={cn(buttonVariants({ size: "lg" }), "h-10 px-4")}>
-          Open topic card <ArrowRight className="size-4" />
+        <Link href={`/topics/${topicId}`} className={cn(buttonVariants({ size: "lg" }), "h-10 px-4")}>
+          See the summary <ArrowRight className="size-4" />
         </Link>
         <Button variant="outline" size="lg" className="h-10 px-4" onClick={() => setWriting(true)}>
           <RotateCcw className="size-4" /> Recall again

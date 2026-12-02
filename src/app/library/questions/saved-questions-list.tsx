@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ArrowRight, Check, Plus, X } from "lucide-react";
+import { ArrowRight, BookOpen, Check, Loader2, Plus, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { learnIdeaHref } from "@/lib/ideas";
 import type { SavedQuestion } from "@/lib/saved-questions";
-import { MAX_SAVED_QUESTION_CHARS } from "@/lib/schemas";
+import { MAX_SAVED_QUESTION_CHARS, type Exploration } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
@@ -53,6 +53,26 @@ export function SavedQuestionsList({ questions }: { questions: SavedQuestion[] }
 
   const remove = (id: string) => call(`/api/saved-questions/${id}`, { method: "DELETE" });
 
+  // "Explore": a chat with the question; the chat replaces the saved idea.
+  const [exploring, setExploring] = useState<string | null>(null);
+  async function explore(q: SavedQuestion) {
+    setExploring(q.id);
+    setError(null);
+    try {
+      const response = await fetch("/api/explore", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: q.text, savedId: q.id }),
+      });
+      const data = (await response.json().catch(() => null)) as { exploration?: Exploration; error?: string } | null;
+      if (!response.ok || !data?.exploration) throw new Error(data?.error ?? "Something went wrong. Try again.");
+      router.push(`/explore/${data.exploration.id}`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong. Try again.");
+      setExploring(null);
+    }
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <form onSubmit={add} className="flex flex-col gap-2">
@@ -73,7 +93,7 @@ export function SavedQuestionsList({ questions }: { questions: SavedQuestion[] }
           </Button>
         </div>
         <p className="text-sm text-muted-foreground">
-          Or save one from the Think deeper questions on any topic card.
+          Or press &ldquo;Save for later&rdquo; under &ldquo;What are you curious about?&rdquo; on Today.
         </p>
         {error && (
           <p className="text-sm text-coral-foreground" role="alert">
@@ -111,7 +131,7 @@ export function SavedQuestionsList({ questions }: { questions: SavedQuestion[] }
                         {q.source ? (
                           <>
                             From{" "}
-                            <Link href={`/topics/${q.source.id}/card#think-deeper`} className="underline-offset-4 hover:underline">
+                            <Link href={`/topics/${q.source.id}`} className="underline-offset-4 hover:underline">
                               {q.source.title}
                             </Link>
                           </>
@@ -120,9 +140,15 @@ export function SavedQuestionsList({ questions }: { questions: SavedQuestion[] }
                         )}{" "}
                         · saved {dateFormat.format(new Date(q.createdAt))}
                       </span>
-                      <Link href={learnIdeaHref(q)} className={cn(buttonVariants({ size: "sm" }), "h-8 px-3")}>
-                        Learn this <ArrowRight className="size-3.5" />
-                      </Link>
+                      <div className="flex gap-2">
+                        <Link href={learnIdeaHref(q)} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "h-8 px-3")}>
+                          <BookOpen className="size-3.5" /> Full topic
+                        </Link>
+                        <Button size="sm" className="h-8 px-3" disabled={busy || exploring !== null} onClick={() => explore(q)}>
+                          {exploring === q.id ? <Loader2 className="size-3.5 animate-spin" /> : <ArrowRight className="size-3.5" />}
+                          Explore
+                        </Button>
+                      </div>
                     </div>
                   </CardContent>
                 </Card>
@@ -131,8 +157,7 @@ export function SavedQuestionsList({ questions }: { questions: SavedQuestion[] }
           </ul>
         ) : (
           <p className="text-muted-foreground">
-            Nothing saved yet. On a topic card, open Think deeper and press &ldquo;Save for later&rdquo; on a question
-            you want to dig into.
+            Nothing saved yet. When a question comes to you, type it on Today and press &ldquo;Save for later&rdquo;.
           </p>
         )}
       </section>

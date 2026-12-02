@@ -207,7 +207,7 @@ export function LessonReader({
             <div className="text-lg font-semibold">Lesson done</div>
             <p className="max-w-md text-muted-foreground">
               {recallsDone > 0 && `You checked yourself on ${recallsDone === chunks.length ? "every part" : `${recallsDone} of ${chunks.length} parts`}. `}
-              Now close the lesson and write 3 things you remember. It takes a minute, and it unlocks your Topic Card.
+              Now close the lesson and write 3 things you remember. It takes a minute, and then the summary opens.
             </p>
             <div className="flex flex-wrap justify-center gap-2 pt-2">
               <Button variant="outline" onClick={() => show(0)}>

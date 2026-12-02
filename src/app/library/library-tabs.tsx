@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
-// The Library's lists: topics studied, chats explored, quick facts read, and questions saved to learn later.
-export function LibraryTabs({ current, savedCount }: { current: "topics" | "explore" | "facts" | "questions"; savedCount: number }) {
+// The Library's lists: topics studied, chats explored, questions saved for later, and a map of them all.
+export function LibraryTabs({ current, savedCount }: { current: "topics" | "explore" | "questions" | "map"; savedCount: number }) {
   const tabs = [
     { key: "topics", href: "/library", label: "Topics" },
     { key: "explore", href: "/library/explore", label: "Chats" },
-    { key: "facts", href: "/library/facts", label: "Quick facts" },
-    { key: "questions", href: "/library/questions", label: savedCount > 0 ? `Saved questions (${savedCount})` : "Saved questions" },
+    { key: "questions", href: "/library/questions", label: savedCount > 0 ? `Saved for later (${savedCount})` : "Saved for later" },
+    { key: "map", href: "/library/map", label: "Map" },
   ] as const;
   return (
     <nav aria-label="Library" className="flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_var(--color-border)]">

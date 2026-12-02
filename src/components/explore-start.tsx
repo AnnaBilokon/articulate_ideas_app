@@ -2,26 +2,28 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ArrowRight, Loader2 } from "lucide-react";
+import { ArrowRight, Bookmark, Check, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { MAX_EXPLORE_CHARS, type Exploration } from "@/lib/schemas";
 
 // "What are you curious about?": type a question and a chat opens with a short
-// intro to it.
+// intro to it. Or "Save for later": it's kept on Today until you explore it.
 
 const EXAMPLES = ["What is a RAG system?", "Why do we procrastinate?", "How does compound interest work?"];
 
 export function ExploreStart() {
   const router = useRouter();
   const [question, setQuestion] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"explore" | "save" | null>(null);
+  const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function start(text: string) {
     if (!text.trim() || busy) return;
-    setBusy(true);
+    setBusy("explore");
     setError(null);
+    setSaved(false);
     try {
       const response = await fetch("/api/explore", {
         method: "POST",
@@ -33,7 +35,29 @@ export function ExploreStart() {
       router.push(`/explore/${data.exploration.id}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong. Try again.");
-      setBusy(false);
+      setBusy(null);
+    }
+  }
+
+  async function save() {
+    if (!question.trim() || busy) return;
+    setBusy("save");
+    setError(null);
+    try {
+      const response = await fetch("/api/saved-questions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: question }),
+      });
+      const data = (await response.json().catch(() => null)) as { error?: string } | null;
+      if (!response.ok) throw new Error(data?.error ?? "Could not save it. Try again.");
+      setQuestion("");
+      setSaved(true);
+      router.refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not save it. Try again.");
+    } finally {
+      setBusy(null);
     }
   }
 
@@ -47,7 +71,10 @@ export function ExploreStart() {
     >
       <Textarea
         value={question}
-        onChange={(e) => setQuestion(e.target.value)}
+        onChange={(e) => {
+          setQuestion(e.target.value);
+          setSaved(false);
+        }}
         onKeyDown={(e) => {
           if (e.key === "Enter" && !e.shiftKey) {
             e.preventDefault();
@@ -56,14 +83,14 @@ export function ExploreStart() {
         }}
         rows={2}
         maxLength={MAX_EXPLORE_CHARS}
-        disabled={busy}
+        disabled={busy !== null}
         placeholder="Ask anything: a word you heard at work, how something works, why people do things…"
         aria-label="What you're curious about"
         className="min-h-16 bg-background px-3 py-2.5 md:text-base"
       />
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" size="lg" className="h-10 px-4" disabled={busy || !question.trim()}>
-          {busy ? (
+        <Button type="submit" size="lg" className="h-10 px-4" disabled={busy !== null || !question.trim()}>
+          {busy === "explore" ? (
             <>
               <Loader2 className="size-4 animate-spin" /> Writing a short intro…
             </>
@@ -73,8 +100,24 @@ export function ExploreStart() {
             </>
           )}
         </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="lg"
+          className="h-10 px-4"
+          disabled={busy !== null || !question.trim()}
+          onClick={save}
+        >
+          {busy === "save" ? <Loader2 className="size-4 animate-spin" /> : <Bookmark className="size-4" />} Save for later
+        </Button>
+        {saved && !question.trim() && (
+          <span className="flex items-center gap-1 text-sm font-medium text-success-foreground" role="status">
+            <Check className="size-4" /> Saved for later
+          </span>
+        )}
         {!question.trim() &&
           !busy &&
+          !saved &&
           EXAMPLES.map((example) => (
             <button
               key={example}

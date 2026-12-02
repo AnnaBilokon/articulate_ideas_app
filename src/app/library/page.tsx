@@ -52,7 +52,7 @@ export default async function LibraryPage() {
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-10 sm:px-6">
       <PageHeader
         title="Library"
-        description="Everything you've studied: how well you know it, and when it comes back."
+        description="Your topics, chats, and questions saved for later."
       />
       <LibraryTabs current="topics" savedCount={savedCount} />
       <div className="grid grid-cols-3 gap-3">

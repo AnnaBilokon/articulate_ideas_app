@@ -10,7 +10,9 @@ export const maxDuration = 60;
 
 const bodySchema = z.object({
   answer: z.string().trim().max(5000, "Keep the answer under about 800 words."),
-  confidence: z.int().min(1).max(3),
+  // No longer asked before answering; stored as "somewhat sure" (2), which keeps
+  // the long-gap bonus for a right answer and never marks a confident miss.
+  confidence: z.int().min(1).max(3).default(2),
   mode: z.enum(["quiz", "review"]),
   durationSec: z.int().min(0).max(24 * 60 * 60).optional(),
 });

@@ -1,421 +1,353 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import {
   ArrowRight,
   BookOpen,
-  Brain,
-  FilePenLine,
-  ExternalLink,
   Check,
-  HelpCircle,
+  ExternalLink,
+  FilePenLine,
   Layers,
-  Lock,
-  MessageSquareText,
+  Lightbulb,
+  MessageCircleQuestion,
   MessagesSquare,
   PenLine,
-  SearchCheck,
-  Telescope,
-  WholeWord,
+  Target,
+  TriangleAlert,
 } from "lucide-react";
 import { BackgroundBuilder } from "@/components/background-builder";
 import { PageHeader } from "@/components/page-header";
-import { TagBadge } from "@/components/tag-badge";
-import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { nextLearnStep, progressLine } from "@/lib/learn-flow";
-import { dumpRecordSchema } from "@/lib/schemas/grading";
-import { MAX_QUIZ_QUESTIONS } from "@/lib/schemas/card";
-import { isLessonStyle, isTopicLevel, lessonStyleLabels, topicLevelLabels } from "@/lib/schemas/topic";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { topicAsks } from "@/lib/asks";
+import { progressLine } from "@/lib/learn-flow";
 import { formatDue } from "@/lib/schedule";
 import { db } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { DeleteTopic } from "./delete-topic";
+import { GlossaryEditor } from "./glossary-editor";
 import { ResearchPanel } from "./research-panel";
+import { YourQuestions } from "./your-questions";
 
-// The learn flow from PLAN.md. Day 1 is the lesson and the brain dump; the
-// questions then come back in the next day's review, and the last three steps
-// are optional. "soon" steps aren't built yet.
-const steps = [
-  { label: "Pretest", hint: "Guess first; it makes answers stick", icon: HelpCircle, soon: true },
-  { label: "Lesson", hint: "Short parts, with a quick recall after each · about 10 min", icon: BookOpen },
-  { label: "Quick recall", hint: "3 things you remember · about 2 min", icon: PenLine },
-  { label: "Topic card", hint: "The essentials, unlocked after the dump · 2 min", icon: Layers },
-  { label: "Quiz", hint: "The questions come back in tomorrow's review anyway · about 10 min", icon: Brain, optional: true },
-  { label: "Teach-back", hint: "Explain it in your own words · about 10 min", icon: MessageSquareText, optional: true },
-  { label: "Think deeper", hint: "Open questions with no single right answer · about 10 min", icon: Telescope, optional: true },
-];
-const LESSON = 1;
-const DUMP = 2;
+// One page per topic. Until it's learned: what it's about and the two steps
+// of day 1, the lesson and a quick recall, with the next one marked. Once
+// learned: the summary (the Topic Card), what to do with it, and your own
+// questions; the rest folds away at the bottom.
 
-const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" });
+const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long" });
 
 export default async function TopicPage({ params }: PageProps<"/topics/[id]">) {
+  await connection(); // Steps and reviews change as you learn.
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
 
-  const { data: topic } = await db()
-    .from("topics")
-    .select(
-      "title, level, lesson_style, created_at, researched_at, source_text, user_questions(text, position, is_suggested), topic_tags(tags(name)), lesson_chunks(id), sources(url, title), topic_cards(id), recall_questions(id, attempts(score, created_at), review_state(due_at)), critical_questions(id), glossary_terms(id), dumps(feedback, created_at), explanations(score, created_at)",
-    )
-    .eq("id", id)
-    .order("position", { referencedTable: "user_questions" })
-    .order("created_at", { referencedTable: "dumps", ascending: false })
-    .limit(1, { referencedTable: "dumps" })
-    .order("created_at", { referencedTable: "explanations", ascending: false })
-    .limit(1, { referencedTable: "explanations" })
-    .maybeSingle();
+  const [{ data: topic }, asks] = await Promise.all([
+    db()
+      .from("topics")
+      .select(
+        "title, created_at, researched_at, source_text, user_questions(text, position), lesson_chunks(id, title), sources(url, title), topic_cards(one_sentence, paragraph, analogy, counterpoint), recall_questions(id, attempts(score, created_at), review_state(due_at)), glossary_terms(id, term, full_form, definition, example, source, created_at), dumps(created_at)",
+      )
+      .eq("id", id)
+      .order("position", { referencedTable: "user_questions" })
+      .order("position", { referencedTable: "lesson_chunks" })
+      .order("created_at", { referencedTable: "glossary_terms" })
+      .order("created_at", { referencedTable: "dumps" })
+      .maybeSingle(),
+    topicAsks(id),
+  ]);
   if (!topic) notFound();
 
-  const tags = topic.topic_tags.flatMap((tt) => (tt.tags ? [tt.tags.name] : []));
   const hasLesson = topic.lesson_chunks.length > 0;
-  const hasCard = Boolean(topic.topic_cards);
-  const lastDump = topic.dumps[0] ? dumpRecordSchema.safeParse(topic.dumps[0].feedback) : null;
-  const hasDump = topic.dumps.length > 0;
-  const quizTaken = topic.recall_questions.some((q) => q.attempts.length > 0);
-  const lastExplanation = topic.explanations[0];
-  const dueDates = topic.recall_questions.flatMap((q) => (q.review_state ? [q.review_state.due_at] : [])).sort();
-  const dueNow = dueDates.filter((d) => new Date(d) <= new Date()).length;
-  // Day 1 needs the lesson, then the dump; after that nothing is "up next".
-  const next = nextLearnStep({ hasLesson, hasDump });
-  const currentStep = next === "Lesson" ? LESSON : next === "Quick recall" ? DUMP : -1;
-  const doneSteps = [false, hasLesson, hasDump, hasDump, quizTaken, Boolean(lastExplanation), false];
-  const progress = progressLine(topic.recall_questions, topic.created_at);
+  const card = topic.topic_cards;
+  const learnedAt = topic.dumps[0]?.created_at ?? null;
+  const parts = topic.lesson_chunks.length;
+  const partTitles = Object.fromEntries(topic.lesson_chunks.map((c) => [c.id, c.title]));
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-10 sm:px-6">
-      <PageHeader title={topic.title} back={{ href: "/learn", label: "Today" }}>
-        <div className="flex flex-wrap gap-1.5">
-          {isTopicLevel(topic.level) && <Badge variant="secondary">{topicLevelLabels[topic.level]}</Badge>}
-          {isLessonStyle(topic.lesson_style) && topic.lesson_style !== "standard" && (
-            <Badge variant="outline">{lessonStyleLabels[topic.lesson_style]}</Badge>
-          )}
-          {tags.map((tag) => (
-            <TagBadge key={tag} name={tag} />
-          ))}
-        </div>
-      </PageHeader>
+    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-10 sm:px-6">
+      <PageHeader
+        title={topic.title}
+        back={{ href: "/learn", label: "Today" }}
+        description={
+          learnedAt ? (
+            <LearnedLine topic={topic} learnedAt={learnedAt} />
+          ) : (
+            "Day 1: a short lesson, then a quick recall."
+          )
+        }
+      />
 
-      {hasDump && (
-        <Card className="bg-success-soft/60 ring-success/25">
-          <CardContent className="flex flex-wrap items-center gap-4">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-success text-white">
-              <Check className="size-5" />
-            </span>
-            <div className="flex flex-col gap-0.5">
-              <div className="font-medium">
-                {dueNow > 0
-                  ? `${dueNow} ${dueNow === 1 ? "question is" : "questions are"} due: review on Today`
-                  : dueDates.length > 0
-                    ? `Learned. The questions come back ${formatDue(dueDates[0])}`
-                    : "Learned"}
-              </div>
-              <div className="text-sm text-muted-foreground">
-                {progress ? `${progress}.` : "The quiz, teach-back and think deeper are optional extras."}
-              </div>
-            </div>
-            {quizTaken && (
-              <Link
-                href={`/topics/${id}/progress`}
-                className={cn(buttonVariants({ variant: "outline", size: "sm" }), "ml-auto")}
-              >
-                How you&apos;re doing <ArrowRight className="size-3.5" />
-              </Link>
-            )}
-          </CardContent>
-        </Card>
-      )}
-
-      <Card className={cn(!hasLesson && "ring-sunflower/60")}>
-        <CardHeader>
-          <CardTitle>Your lesson</CardTitle>
-          {hasLesson && topic.researched_at && (
-            <CardDescription>
-              {topic.lesson_chunks.length} parts · {topic.source_text ? "built from your material" : "researched"} on{" "}
-              {dateFormat.format(new Date(topic.researched_at))}
-            </CardDescription>
-          )}
-          {topic.source_text !== null && (
-            <CardAction>
-              <Link href={`/topics/${id}/material`} className={buttonVariants({ variant: "outline", size: "sm" })}>
-                <FilePenLine className="size-3.5" /> Edit material
-              </Link>
-            </CardAction>
-          )}
-        </CardHeader>
-        <CardContent className="flex flex-col gap-5">
-          {hasLesson ? (
+      {learnedAt ? (
+        <>
+          {card ? (
             <>
-              <div>
-                <Link href={`/topics/${id}/lesson`} className={cn(buttonVariants({ size: "lg" }), "h-10 px-4")}>
-                  Start lesson <ArrowRight className="size-4" />
-                </Link>
-              </div>
-              {topic.sources.length > 0 && (
-                <details className="group">
-                  <summary className="cursor-pointer text-sm font-medium text-muted-foreground select-none hover:text-foreground">
-                    Sources ({topic.sources.length})
-                  </summary>
-                  <ul className="mt-2 flex flex-col gap-1.5">
-                    {topic.sources.map((s) => (
-                      <li key={s.url}>
-                        <a
-                          href={s.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-start gap-1.5 text-sm text-info-foreground hover:underline"
-                        >
-                          <ExternalLink className="mt-0.5 size-3.5 shrink-0" />
-                          {s.title}
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              )}
-              <div className="flex flex-col gap-3 border-t pt-4">
-                {hasDump ? (
-                  <Link
-                    href={`/topics/${id}/dump`}
-                    className="group flex items-center gap-3 rounded-xl bg-success-soft/70 p-3 transition-colors hover:bg-success-soft"
-                  >
-                    <span className="flex size-9 items-center justify-center rounded-lg bg-success text-white">
-                      <PenLine className="size-4" />
-                    </span>
-                    <span className="flex-1">
-                      <span className="block font-medium">Quick recall</span>
-                      <span className="block text-sm text-muted-foreground">
-                        {lastDump?.success
-                          ? `${lastDump.data.right.length} right · ${lastDump.data.missed.length} more to remember · ${lastDump.data.wrong.length} to correct · ${lastDump.data.nudges === 0 ? "no nudges" : `${lastDump.data.nudges} ${lastDump.data.nudges === 1 ? "nudge" : "nudges"}`}`
-                          : "Done"}
-                      </span>
-                    </span>
-                    <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-                  </Link>
-                ) : (
-                  <Link
-                    href={`/topics/${id}/dump`}
-                    className="group flex items-center gap-3 rounded-xl bg-sunflower-soft p-3 ring-1 ring-sunflower/60 transition-colors hover:bg-sunflower-soft/70"
-                  >
-                    <span className="flex size-9 items-center justify-center rounded-lg bg-sunflower text-sunflower-foreground">
-                      <PenLine className="size-4" />
-                    </span>
-                    <span className="flex-1">
-                      <span className="block font-medium">Quick recall</span>
-                      <span className="block text-sm text-muted-foreground">
-                        After the lesson: 3 things you remember. Unlocks your Topic Card.
-                      </span>
-                    </span>
-                    <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-                  </Link>
-                )}
-                {hasCard && !hasDump ? (
-                  <div className="flex items-center gap-3 rounded-xl bg-muted/60 p-3 text-muted-foreground">
-                    <span className="flex size-9 items-center justify-center rounded-lg bg-background">
-                      <Lock className="size-4" />
-                    </span>
-                    <span className="flex-1">
-                      <span className="block font-medium">Topic card</span>
-                      <span className="block text-sm">Ready, and opens after your quick recall</span>
-                    </span>
-                  </div>
-                ) : hasCard ? (
-                  <Link
-                    href={`/topics/${id}/card`}
-                    className="group flex items-center gap-3 rounded-xl bg-sunflower-soft p-3 transition-colors hover:bg-sunflower-soft/70"
-                  >
-                    <span className="flex size-9 items-center justify-center rounded-lg bg-sunflower text-sunflower-foreground">
-                      <Layers className="size-4" />
-                    </span>
-                    <span className="flex-1">
-                      <span className="block font-medium">Topic card</span>
-                      <span className="block text-sm text-muted-foreground">
-                        Summary, analogy, {topic.recall_questions.length} recall questions
-                        {topic.critical_questions.length > 0 &&
-                          ` and ${topic.critical_questions.length} Think deeper questions`}
-                      </span>
-                    </span>
-                    <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-                  </Link>
-                ) : (
-                  <BackgroundBuilder
-                    endpoint={`/api/topics/${id}/card`}
-                    startedAt={topic.researched_at}
-                    waitingText="Preparing your Topic Card and recall questions…"
-                    buttonText="Build topic card"
-                    icon={<Layers className="size-4" />}
-                  />
-                )}
-                {hasDump && topic.recall_questions.length > 0 && (
-                  <Link href={`/topics/${id}/quiz`} className="group flex items-center gap-3 rounded-xl bg-muted/60 p-3 transition-colors hover:bg-muted">
-                    <span className="flex size-9 items-center justify-center rounded-lg bg-background text-primary">
-                      <Brain className="size-4" />
-                    </span>
-                    <span className="flex-1">
-                      <span className="block font-medium">
-                        {quizTaken ? "Quiz again" : "Quiz now"}{" "}
-                        <span className="font-normal text-muted-foreground">· optional</span>
-                      </span>
-                      <span className="block text-sm text-muted-foreground">
-                        {Math.min(topic.recall_questions.length, MAX_QUIZ_QUESTIONS)} questions, scored out of 5
-                        {dueNow > 0
-                          ? ` · ${dueNow} due for review`
-                          : dueDates.length > 0 && ` · next review ${formatDue(dueDates[0])}`}
-                      </span>
-                    </span>
-                    <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-                  </Link>
-                )}
-                {hasDump && hasCard && (
-                  <Link href={`/topics/${id}/teach`} className="group flex items-center gap-3 rounded-xl bg-muted/60 p-3 transition-colors hover:bg-muted">
-                    <span className="flex size-9 items-center justify-center rounded-lg bg-background text-primary">
-                      <MessageSquareText className="size-4" />
-                    </span>
-                    <span className="flex-1">
-                      <span className="block font-medium">
-                        Teach-back <span className="font-normal text-muted-foreground">· optional</span>
-                      </span>
-                      <span className="block text-sm text-muted-foreground">
-                        {lastExplanation?.score != null
-                          ? `Last explanation: ${lastExplanation.score}/5`
-                          : "Explain the whole topic in your own words"}
-                      </span>
-                    </span>
-                    <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-                  </Link>
-                )}
-                {topic.glossary_terms.length > 0 && (
-                  <Link href={`/topics/${id}/terms`} className="group flex items-center gap-3 rounded-xl bg-muted/60 p-3 transition-colors hover:bg-muted">
-                    <span className="flex size-9 items-center justify-center rounded-lg bg-background text-primary">
-                      <WholeWord className="size-4" />
-                    </span>
-                    <span className="flex-1">
-                      <span className="block font-medium">
-                        Term quiz <span className="font-normal text-muted-foreground">· optional</span>
-                      </span>
-                      <span className="block text-sm text-muted-foreground">
-                        {topic.glossary_terms.length} terms: read the explanation, name the term
-                      </span>
-                    </span>
-                    <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-                  </Link>
-                )}
-                <Link href={`/topics/${id}/challenges`} className="group flex items-center gap-3 rounded-xl bg-muted/60 p-3 transition-colors hover:bg-muted">
-                  <span className="flex size-9 items-center justify-center rounded-lg bg-background text-primary">
-                    <SearchCheck className="size-4" />
+              <Card className="gap-0 py-0">
+                <CardContent className="flex flex-col gap-3 border-l-4 border-primary p-5 sm:p-7">
+                  <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                    In one sentence
                   </span>
-                  <span className="flex-1">
-                    <span className="block font-medium">
-                      Challenges <span className="font-normal text-muted-foreground">· optional</span>
+                  <p className="text-xl leading-snug font-medium text-balance sm:text-2xl">{card.one_sentence}</p>
+                  <p className="text-base leading-7 text-foreground/90">{card.paragraph}</p>
+                </CardContent>
+              </Card>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Card size="sm" className="bg-sunflower-soft ring-sunflower/40">
+                  <CardContent className="flex flex-col gap-1.5">
+                    <span className="flex items-center gap-2 text-sm font-medium text-sunflower-foreground">
+                      <Lightbulb className="size-4" /> Picture it
                     </span>
-                    <span className="block text-sm text-muted-foreground">Spot the mistake, two truths and a lie</span>
-                  </span>
-                  <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-                </Link>
-                <Link href={`/topics/${id}/tutor`} className="group flex items-center gap-3 rounded-xl bg-muted/60 p-3 transition-colors hover:bg-muted">
-                  <span className="flex size-9 items-center justify-center rounded-lg bg-background text-primary">
-                    <MessagesSquare className="size-4" />
-                  </span>
-                  <span className="flex-1">
-                    <span className="block font-medium">
-                      Talk it through <span className="font-normal text-muted-foreground">· optional</span>
+                    <p className="leading-6">{card.analogy}</p>
+                  </CardContent>
+                </Card>
+                <Card size="sm" className="bg-coral-soft ring-coral/30">
+                  <CardContent className="flex flex-col gap-1.5">
+                    <span className="flex items-center gap-2 text-sm font-medium text-coral-foreground">
+                      <TriangleAlert className="size-4" /> Common mistake
                     </span>
-                    <span className="block text-sm text-muted-foreground">A tutor asks you questions; you work the ideas out</span>
-                  </span>
-                  <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-                </Link>
+                    <p className="leading-6">{card.counterpoint}</p>
+                  </CardContent>
+                </Card>
               </div>
             </>
           ) : (
-            <ResearchPanel topicId={id} fromMaterial={Boolean(topic.source_text)} />
+            <Card>
+              <CardContent>
+                <BackgroundBuilder
+                  endpoint={`/api/topics/${id}/card`}
+                  startedAt={topic.researched_at}
+                  waitingText="Writing your summary and review questions…"
+                  buttonText="Write the summary"
+                  icon={<Layers className="size-4" />}
+                />
+              </CardContent>
+            </Card>
           )}
-        </CardContent>
-      </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Learning path</CardTitle>
-          <CardDescription>Day 1 is the lesson and a quick recall, about 10 minutes. The rest is optional.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ol className="isolate flex flex-col">
-            {steps.map(({ label, hint, icon: Icon, soon, optional }, i) => {
-              const isCurrent = i === currentStep;
-              const isDone = doneSteps[i];
-              return (
-                <li key={label} className="relative flex gap-3 pb-5 last:pb-0">
-                  {i < steps.length - 1 && (
-                    <span className="absolute top-9 bottom-1 left-4.25 w-px bg-border" aria-hidden />
-                  )}
-                  {isCurrent && (
-                    <span
-                      className="absolute -inset-x-2 -top-2 bottom-3 -z-10 rounded-xl bg-sunflower-soft"
-                      aria-hidden
-                    />
-                  )}
-                  <span
-                    className={cn(
-                      "z-0 flex size-9 shrink-0 items-center justify-center rounded-full border",
-                      isCurrent
-                        ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                        : isDone
-                          ? "border-success/40 bg-success-soft text-success-foreground"
-                          : "bg-background text-muted-foreground",
-                    )}
-                  >
-                    {isDone ? <Check className="size-4" /> : <Icon className="size-4" />}
-                  </span>
-                  <div className="flex min-w-0 flex-1 flex-col pt-1.5">
-                    <div className="flex items-center gap-2">
-                      <span className={cn("font-medium", !isCurrent && !isDone && "text-muted-foreground")}>
-                        {label}
-                      </span>
-                      {isCurrent && <Badge className="bg-sunflower text-sunflower-foreground">Up next</Badge>}
-                      {(soon || optional) && (
-                        <Badge variant="outline" className="text-muted-foreground">
-                          {soon ? "soon" : "optional"}
-                        </Badge>
-                      )}
-                    </div>
-                    <span className="text-sm text-muted-foreground">{hint}</span>
-                  </div>
-                </li>
-              );
-            })}
+          <div className="grid gap-2 sm:grid-cols-3">
+            <ActionLink
+              href={`/topics/${id}/tutor`}
+              icon={MessagesSquare}
+              title="Talk it through"
+              hint="Work the ideas out with a tutor"
+            />
+            <ActionLink
+              href={`/topics/${id}/lesson`}
+              icon={BookOpen}
+              title="Read the lesson"
+              hint={`${parts} short parts`}
+            />
+            <ActionLink href={`/topics/${id}/progress`} icon={Target} title="How you're doing" hint="What to work on" />
+          </div>
+
+          <Card id="your-questions">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <MessageCircleQuestion className="size-4 text-primary" /> Ask about it
+              </CardTitle>
+              <CardDescription>
+                Anything you&apos;d like to know or didn&apos;t quite get. Keep an answer by adding it to your reviews.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <YourQuestions topicId={id} asks={asks} partTitles={partTitles} />
+            </CardContent>
+          </Card>
+        </>
+      ) : (
+        <>
+          {topic.user_questions.length > 0 && (
+            <Card size="sm">
+              <CardContent className="flex flex-col gap-2">
+                <span className="text-sm font-medium text-muted-foreground">You&apos;ll find out</span>
+                <ul className="flex flex-col gap-1.5">
+                  {topic.user_questions.slice(0, 4).map((q) => (
+                    <li key={q.position} className="flex gap-2 leading-6">
+                      <span className="text-primary">•</span>
+                      {q.text}
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+          )}
+
+          <ol className="flex flex-col gap-3">
+            <Step
+              n={1}
+              state="current"
+              title="Read the lesson"
+              hint={
+                hasLesson
+                  ? `${parts} short parts, about ${Math.max(5, parts * 3)} minutes`
+                  : "Short parts, one idea each"
+              }
+            >
+              {hasLesson ? (
+                <Link href={`/topics/${id}/lesson`} className={cn(buttonVariants({ size: "lg" }), "h-10 w-fit px-4")}>
+                  Start the lesson <ArrowRight className="size-4" />
+                </Link>
+              ) : (
+                <ResearchPanel topicId={id} fromMaterial={Boolean(topic.source_text)} />
+              )}
+            </Step>
+            <Step
+              n={2}
+              state={hasLesson ? "next" : "later"}
+              title="Quick recall"
+              hint="Close the lesson and write 3 things you remember. Then the summary opens here, and the questions come back in your reviews."
+            >
+              {hasLesson && (
+                <Link
+                  href={`/topics/${id}/dump`}
+                  className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-10 w-fit px-4")}
+                >
+                  <PenLine className="size-4" /> I&apos;ve read it: write 3 things
+                </Link>
+              )}
+            </Step>
           </ol>
-        </CardContent>
-      </Card>
+        </>
+      )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Questions</CardTitle>
-          <CardDescription>
-            {hasLesson ? "The lesson answers these." : "The lesson answers these first."}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {topic.user_questions.length > 0 ? (
-            <ol className="flex flex-col gap-2">
-              {topic.user_questions.map((q, i) => (
-                <li key={q.position} className="flex gap-3 rounded-lg bg-muted/60 px-3 py-2.5">
-                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold text-accent-foreground">
-                    {i + 1}
-                  </span>
-                  <span className="flex-1 pt-0.5">{q.text}</span>
-                  {q.is_suggested && (
-                    <Badge className="mt-0.5 bg-info-soft text-info-foreground">Suggested</Badge>
-                  )}
+      <div className="flex flex-col gap-2">
+        {hasLesson && (
+          <details className="group rounded-xl border bg-card px-4 py-3">
+            <summary className="cursor-pointer text-sm font-medium text-muted-foreground select-none hover:text-foreground">
+              Words from this topic ({topic.glossary_terms.length})
+            </summary>
+            <div className="mt-3">
+              <GlossaryEditor topicId={id} terms={topic.glossary_terms} startedAt={topic.researched_at} />
+            </div>
+          </details>
+        )}
+        {topic.sources.length > 0 && (
+          <details className="group rounded-xl border bg-card px-4 py-3">
+            <summary className="cursor-pointer text-sm font-medium text-muted-foreground select-none hover:text-foreground">
+              Sources ({topic.sources.length})
+            </summary>
+            <ul className="mt-3 flex flex-col gap-1.5">
+              {topic.sources.map((s) => (
+                <li key={s.url}>
+                  <a
+                    href={s.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-start gap-1.5 text-sm text-info-foreground hover:underline"
+                  >
+                    <ExternalLink className="mt-0.5 size-3.5 shrink-0" />
+                    {s.title}
+                  </a>
                 </li>
               ))}
-            </ol>
-          ) : (
-            <p className="text-muted-foreground">No questions. The lesson will cover the essentials.</p>
-          )}
-        </CardContent>
-      </Card>
+            </ul>
+          </details>
+        )}
+        {topic.source_text !== null && (
+          <Link
+            href={`/topics/${id}/material`}
+            className="flex w-fit items-center gap-1.5 px-1 py-1 text-sm text-muted-foreground hover:text-foreground"
+          >
+            <FilePenLine className="size-3.5" /> Edit your material
+          </Link>
+        )}
+      </div>
 
       <DeleteTopic topicId={id} title={topic.title} />
     </main>
+  );
+}
+
+/** "Learned 12 November · You can answer 9 of 14 questions · Next review Thursday". */
+function LearnedLine({
+  topic,
+  learnedAt,
+}: {
+  topic: {
+    created_at: string;
+    recall_questions: { attempts: { score: number; created_at: string }[]; review_state: { due_at: string } | null }[];
+  };
+  learnedAt: string;
+}) {
+  const progress = progressLine(topic.recall_questions, topic.created_at);
+  const nextDue = topic.recall_questions.flatMap((q) => (q.review_state ? [q.review_state.due_at] : [])).sort()[0];
+  const due = nextDue
+    ? new Date(nextDue) <= new Date()
+      ? "Due for review today"
+      : `Next review ${formatDue(nextDue)}`
+    : null;
+  return (
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span className="flex items-center gap-1 font-medium text-success-foreground">
+        <Check className="size-4" /> Learned {dateFormat.format(new Date(learnedAt))}
+      </span>
+      {progress && <span>· {progress.replace(/, \d+ days? after you learned it$/, "")}</span>}
+      {due && <span>· {due}</span>}
+    </span>
+  );
+}
+
+function Step({
+  n,
+  state,
+  title,
+  hint,
+  children,
+}: {
+  n: number;
+  state: "current" | "next" | "later";
+  title: string;
+  hint: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <li>
+      <Card className={cn(state === "current" && "ring-2 ring-primary/40", state === "later" && "opacity-60")}>
+        <CardContent className="flex gap-4">
+          <span
+            className={cn(
+              "flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold",
+              state === "current" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
+            )}
+          >
+            {n}
+          </span>
+          <div className="flex min-w-0 flex-1 flex-col gap-3">
+            <div className="flex flex-col gap-0.5">
+              <span className="text-lg font-semibold tracking-tight text-heading">{title}</span>
+              <span className="text-sm text-muted-foreground">{hint}</span>
+            </div>
+            {children}
+          </div>
+        </CardContent>
+      </Card>
+    </li>
+  );
+}
+
+function ActionLink({
+  href,
+  icon: Icon,
+  title,
+  hint,
+}: {
+  href: string;
+  icon: React.ComponentType<{ className?: string }>;
+  title: string;
+  hint: string;
+}) {
+  return (
+    <Link
+      href={href}
+      className="group flex items-center gap-3 rounded-xl bg-muted/60 p-3 transition-colors hover:bg-muted"
+    >
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-background text-primary">
+        <Icon className="size-4" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-medium">{title}</span>
+        <span className="block text-sm text-muted-foreground">{hint}</span>
+      </span>
+      <ArrowRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+    </Link>
   );
 }
