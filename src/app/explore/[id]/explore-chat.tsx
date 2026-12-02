@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, BookmarkCheck, Check, GraduationCap, Lightbulb, Loader2, RefreshCw, Repeat, Trash2 } from "lucide-react";
 import { ChatText } from "@/components/chat-text";
+import { SelectionSaver, useSaveWord } from "@/components/save-word";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -41,6 +42,8 @@ export function ExploreChat({ initial }: { initial: Exploration }) {
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
   const [picks, setPicks] = useState<Set<number>>(new Set());
+  // Select a word in the chat or the note: its explanation, saved to the vocabulary.
+  const { save: saveWord, saving: savingWord, toast: wordToast } = useSaveWord();
   const noteRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -153,10 +156,14 @@ export function ExploreChat({ initial }: { initial: Exploration }) {
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {saveButton}
         </div>
+        <p className="basis-full text-xs text-muted-foreground">
+          Select any word to see what it means and add it to your vocabulary.
+        </p>
       </div>
 
       {note && (
         <div ref={noteRef} className="scroll-mt-24">
+          <SelectionSaver onSave={saveWord} disabled={savingWord}>
           <Card className="gap-0 py-0">
             <CardContent className="flex flex-col gap-5 border-l-4 border-primary p-5 sm:p-7">
               <div className="flex flex-col gap-1.5">
@@ -233,9 +240,11 @@ export function ExploreChat({ initial }: { initial: Exploration }) {
               </div>
             </CardContent>
           </Card>
+          </SelectionSaver>
         </div>
       )}
 
+      <SelectionSaver onSave={saveWord} disabled={savingWord}>
       <ol className="flex flex-col gap-4" aria-label="Chat">
         {shown.map((m, i) =>
           m.role === "claude" ? (
@@ -264,6 +273,7 @@ export function ExploreChat({ initial }: { initial: Exploration }) {
           </li>
         )}
       </ol>
+      </SelectionSaver>
 
       {!pending && offeredCheck && !answering && (
         <div className="flex flex-col gap-3 rounded-xl bg-sunflower-soft/70 p-4 ring-1 ring-sunflower/40">
@@ -362,6 +372,7 @@ export function ExploreChat({ initial }: { initial: Exploration }) {
           {busy === "delete" ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />} Delete chat
         </Button>
       </div>
+      {wordToast}
     </div>
   );
 }
