@@ -7,8 +7,8 @@ import { BookOpen, BookmarkPlus, Check, Lightbulb, Loader2, X } from "lucide-rea
 import type { Tables } from "@/lib/database.types";
 import { MAX_CONTEXT_CHARS, MAX_WORD_CHARS, MAX_WORD_WORDS, TRANSLATION_LANGUAGE } from "@/lib/schemas/vocabulary";
 
-// Saving words to the vocabulary while reading: select any word in a lesson,
-// or save a glossary word from its explanation.
+// Saving words to the vocabulary while reading: select any word in a lesson or
+// an Explore chat, or save a glossary word from its explanation.
 
 type Entry = Pick<
   Tables<"vocabulary_words">,
