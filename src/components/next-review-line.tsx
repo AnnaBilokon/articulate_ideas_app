@@ -6,7 +6,7 @@ export function NextReviewLine({ dueAt }: { dueAt: string | null }) {
     <div className="text-muted-foreground">
       {dueAt
         ? `Next review ${formatDue(dueAt)}.`
-        : "Take a topic's quiz, and its questions will come back here on the right days."}
+        : "Questions you save from a chat or a topic come back here on the right days."}
     </div>
   );
 }

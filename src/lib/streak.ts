@@ -14,7 +14,7 @@ export type Streak = {
   best: number;
   /** Something was recalled today. */
   today: boolean;
-  /** Days with learning in the last year, in a row or not: one leaf each on the tree. */
+  /** Days with learning in the last year, in a row or not. */
   days: number;
 };
 

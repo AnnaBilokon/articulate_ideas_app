@@ -18,6 +18,8 @@ export const exploreStartSchema = z.object({
     .trim()
     .min(1, "Write what you're curious about.")
     .max(MAX_EXPLORE_CHARS, `Keep it under ${MAX_EXPLORE_CHARS} characters.`),
+  // Set when the chat starts from an idea saved for later; the chat replaces it.
+  savedId: z.uuid().optional(),
 });
 
 // "ask": your own question or a suggested one; "check": your answer to a check-yourself question.

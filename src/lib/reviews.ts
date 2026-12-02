@@ -1,5 +1,4 @@
 import "server-only";
-import { cookies } from "next/headers";
 import { planTodaysReview, startOfDay } from "@/lib/schedule";
 import { exploreNoteSchema } from "@/lib/schemas";
 import { db } from "@/lib/supabase";
@@ -22,18 +21,6 @@ export type ReviewQuestion = {
 const groupOf = (q: { topic_id: string | null; quick_facts: { area: string } | null; exploration_id: string | null }) =>
   q.topic_id ?? (q.quick_facts ? `quick-facts:${q.quick_facts.area}` : q.exploration_id ? `explore:${q.exploration_id}` : null);
 
-// "Too much?": a light day reviews at most this many questions. The choice is
-// kept in a cookie that names the day, so it ends by itself at midnight.
-export const LIGHT_DAY_CAP = 3;
-export const LIGHT_DAY_COOKIE = "light-day";
-
-/** The day's key for the light-day cookie: midnight in the app's time zone. */
-export const dayKey = (now: Date = new Date()) => startOfDay(now).toISOString();
-
-export async function isLightDay(now: Date = new Date()): Promise<boolean> {
-  return (await cookies()).get(LIGHT_DAY_COOKIE)?.value === dayKey(now);
-}
-
 // Questions a day when Settings has none: about five minutes.
 export const DEFAULT_REVIEW_CAP = 5;
 
@@ -45,8 +32,6 @@ export type ReviewOverview = {
   // Questions already reviewed today, which count toward the cap.
   reviewedToday: number;
   cap: number;
-  // Today is a light day ("Too much?"), with the smaller cap.
-  lightDay: boolean;
   // When the next question falls due after now; null if none is scheduled.
   nextDueAt: string | null;
   // Whether any question has a schedule yet (a quiz has been taken).
@@ -71,8 +56,7 @@ export async function reviewOverview(now: Date = new Date()): Promise<ReviewOver
     supabase.from("review_state").select("due_at").gt("due_at", now.toISOString()).order("due_at").limit(1),
   ]);
 
-  const lightDay = await isLightDay(now);
-  const cap = Math.min(settings?.daily_review_cap ?? DEFAULT_REVIEW_CAP, lightDay ? LIGHT_DAY_CAP : Infinity);
+  const cap = settings?.daily_review_cap ?? DEFAULT_REVIEW_CAP;
   // Distinct questions, so re-asks at the end of a session don't use up the cap.
   const reviewedIds = new Map((reviewed ?? []).map((a) => [a.question_id, a.recall_questions ? groupOf(a.recall_questions) : null]));
   const reviewedToday = reviewedIds.size;
@@ -110,7 +94,6 @@ export async function reviewOverview(now: Date = new Date()): Promise<ReviewOver
     overflow,
     reviewedToday,
     cap,
-    lightDay,
     nextDueAt: next?.[0]?.due_at ?? null,
     scheduled: dueQuestions.length > 0 || (next?.length ?? 0) > 0,
   };
