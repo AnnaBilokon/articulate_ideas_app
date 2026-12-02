@@ -5,30 +5,23 @@ import { ExploreStart } from "@/components/explore-start";
 import { NextReviewLine } from "@/components/next-review-line";
 import { PageHeader } from "@/components/page-header";
 import { SavedForLater } from "@/components/saved-for-later";
-import { tagColorClass } from "@/components/tag-badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { listExplorations } from "@/lib/explore";
-import { nextLearnStep } from "@/lib/learn-flow";
 import { reviewOverview } from "@/lib/reviews";
 import { learningStreak, type Streak } from "@/lib/streak";
 import { db } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 
-// Learning Today, kept to what you act on: ask or save a question, review
-// what's due, and carry on with a topic you started.
+// Learning Today, kept to what you act on: ask or save a question, and
+// review what's due. (Topics are hidden for now; chats are how you learn.)
 
 const SAVED_ON_TODAY = 3;
 
 export default async function LearnToday() {
   await connection(); // Read fresh data on every visit, not once at build.
   const supabase = db();
-  const [{ data: all }, review, streak, chats, { data: saved, count: savedCount }] = await Promise.all([
-    supabase
-      .from("topics")
-      .select("id, title, topic_tags(tags(name)), lesson_chunks(id), dumps(id)")
-      .neq("status", "inbox")
-      .order("created_at", { ascending: false }),
+  const [review, streak, chats, { data: saved, count: savedCount }] = await Promise.all([
     reviewOverview(),
     learningStreak(),
     listExplorations(3),
@@ -39,13 +32,6 @@ export default async function LearnToday() {
       .order("created_at", { ascending: false })
       .limit(SAVED_ON_TODAY),
   ]);
-  // Topics still in their first day: no lesson yet, or no quick recall.
-  const inProgress = (all ?? []).filter((t) =>
-    nextLearnStep({
-      hasLesson: t.lesson_chunks.length > 0,
-      hasDump: t.dumps.length > 0,
-    }),
-  );
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-10 sm:px-6">
@@ -133,45 +119,6 @@ export default async function LearnToday() {
       )}
 
       {(saved ?? []).length > 0 && <SavedForLater ideas={saved ?? []} total={savedCount ?? 0} />}
-
-      {inProgress.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold tracking-tight">Continue learning</h2>
-          <ul className="flex flex-col gap-2">
-            {inProgress.map((topic) => {
-              const tags = topic.topic_tags.flatMap((tt) => (tt.tags ? [tt.tags.name] : []));
-              const next = nextLearnStep({
-                hasLesson: topic.lesson_chunks.length > 0,
-                hasDump: topic.dumps.length > 0,
-              });
-              return (
-                <li key={topic.id}>
-                  <Link href={`/topics/${topic.id}`} className="group block">
-                    <Card size="sm" className="transition-shadow group-hover:shadow-md group-hover:ring-primary/30">
-                      <CardContent className="flex items-center gap-3">
-                        <span
-                          className={cn(
-                            "flex size-10 shrink-0 items-center justify-center rounded-xl text-base font-semibold",
-                            tagColorClass(tags[0] ?? topic.title),
-                          )}
-                          aria-hidden
-                        >
-                          {topic.title.trim().charAt(0).toUpperCase()}
-                        </span>
-                        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                          <div className="truncate font-medium">{topic.title}</div>
-                          <div className="text-sm text-muted-foreground">Next: {next}</div>
-                        </div>
-                        <ChevronRight className="size-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
-                      </CardContent>
-                    </Card>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
     </main>
   );
 }

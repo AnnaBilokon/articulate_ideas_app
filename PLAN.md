@@ -500,6 +500,7 @@ The learning side had grown too many screens, choices and extras; opening a topi
 - [x] 3. Topic page: clear what it is about and the one next step; lesson, quick recall and card only, with one "Talk it through" chat in place of teach-back, the tutor and Think deeper; no quiz, pretest, per-topic challenges or term practice. New topic: one field, plus your own material if you have it
 - [x] 4. Library: Topics, Chats and Saved; Quick facts, Discover and Challenges removed
 - [x] 5. A map of your knowledge (Library > Map): topics, chats and saved ideas as dots, tied to the subjects (tags, areas) they share; it blooms out, floats gently, dots can be dragged, hover lights up ties, a tap opens one
+- [x] 6. Chats are how you learn: topics hidden for now (no New topic, Topics tab or Continue learning; their code and /library/topics stay). A saved chat has "Quiz me": its questions answered and graded now, practice only (nothing saved, reviews keep their days), with the shaky ones offered for the reviews. Selecting a word in a chat explains it and saves it to the vocabulary
 
 ### Speaking coach (October 2026)
 

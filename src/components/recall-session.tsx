@@ -46,8 +46,9 @@ export function RecallSession<Summary>({
   questions: SessionQuestion[];
   // Where each answer is graded; recall questions by default.
   gradeUrl?: (questionId: string) => string;
-  // Called once at the end with the first-try attempt ids; its JSON is the summary.
-  finishUrl: string;
+  // Called once at the end with the first-try attempt ids; its JSON is the
+  // summary. Practice that saves nothing has none.
+  finishUrl?: string;
   renderEnd: (end: { firstTries: FirstTry[]; summary: Summary | null; finishing: boolean }) => React.ReactNode;
 }) {
   const [pos, setPos] = useState(0);
@@ -101,7 +102,7 @@ export function RecallSession<Summary>({
     setHintShown(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
 
-    if (nextPos >= questions.length) {
+    if (nextPos >= questions.length && finishUrl) {
       setFinishing(true);
       try {
         const response = await fetch(finishUrl, {
@@ -291,10 +292,12 @@ function Feedback({ graded }: { graded: GradeResponse }) {
         </div>
       </div>
 
-      <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-        <CalendarClock className="size-4" />
-        Back for review {formatDue(graded.dueAt)}
-      </p>
+      {graded.dueAt && (
+        <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+          <CalendarClock className="size-4" />
+          Back for review {formatDue(graded.dueAt)}
+        </p>
+      )}
     </div>
   );
 }

@@ -146,6 +146,12 @@ export async function saveExploration(id: string): Promise<Exploration> {
   return toExploration(data);
 }
 
+/** A saved chat's drafted questions, with the key points a good answer needs. */
+export async function explorationDrafts(id: string): Promise<ExploreReviewDraft[] | null> {
+  const { data } = await db().from("explorations").select("review_drafts").eq("id", id).maybeSingle();
+  return data ? draftsOf(data.review_drafts) : null;
+}
+
 /** Adds the picked review questions; they come back from tomorrow. */
 export async function addExplorationReviews(id: string, picks: number[]): Promise<Exploration> {
   const supabase = db();

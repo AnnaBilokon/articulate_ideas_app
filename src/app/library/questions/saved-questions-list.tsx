@@ -3,12 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ArrowRight, BookOpen, Check, Loader2, Plus, X } from "lucide-react";
+import { ArrowRight, Check, Loader2, Plus, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { learnIdeaHref } from "@/lib/ideas";
 import type { SavedQuestion } from "@/lib/saved-questions";
 import { MAX_SAVED_QUESTION_CHARS, type Exploration } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
@@ -141,9 +140,6 @@ export function SavedQuestionsList({ questions }: { questions: SavedQuestion[] }
                         · saved {dateFormat.format(new Date(q.createdAt))}
                       </span>
                       <div className="flex gap-2">
-                        <Link href={learnIdeaHref(q)} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "h-8 px-3")}>
-                          <BookOpen className="size-3.5" /> Full topic
-                        </Link>
                         <Button size="sm" className="h-8 px-3" disabled={busy || exploring !== null} onClick={() => explore(q)}>
                           {exploring === q.id ? <Loader2 className="size-3.5 animate-spin" /> : <ArrowRight className="size-3.5" />}
                           Explore

@@ -43,7 +43,7 @@ export default async function LibraryMapPage() {
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-10 sm:px-6">
-      <PageHeader title="Library" description="Your topics, chats, and questions saved for later." />
+      <PageHeader title="Library" description="Your chats, and questions saved for later." />
       <LibraryTabs current="map" savedCount={savedCount} />
       <KnowledgeMap nodes={nodes} links={links} />
     </main>
