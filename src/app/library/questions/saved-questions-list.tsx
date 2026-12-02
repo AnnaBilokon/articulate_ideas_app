@@ -111,7 +111,7 @@ export function SavedQuestionsList({ questions }: { questions: SavedQuestion[] }
                         {q.source ? (
                           <>
                             From{" "}
-                            <Link href={`/topics/${q.source.id}/card#think-deeper`} className="underline-offset-4 hover:underline">
+                            <Link href={`/topics/${q.source.id}`} className="underline-offset-4 hover:underline">
                               {q.source.title}
                             </Link>
                           </>

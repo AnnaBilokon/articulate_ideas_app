@@ -65,7 +65,7 @@ export async function reviewOverview(now: Date = new Date()): Promise<ReviewOver
     if (topicId) reviewedByTopic.set(topicId, (reviewedByTopic.get(topicId) ?? 0) + 1);
   const dueQuestions = (due ?? []).flatMap(({ last_score, recall_questions: q }): ReviewQuestion[] => {
     if (q?.topic_id && q.topics) {
-      return [{ id: q.id, text: q.text, topicId: q.topic_id, topicTitle: q.topics.title, href: `/topics/${q.topic_id}/card`, lastScore: last_score }];
+      return [{ id: q.id, text: q.text, topicId: q.topic_id, topicTitle: q.topics.title, href: `/topics/${q.topic_id}`, lastScore: last_score }];
     }
     if (q?.quick_fact_id && q.quick_facts) {
       const area = q.quick_facts.area;

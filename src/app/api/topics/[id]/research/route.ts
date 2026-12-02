@@ -5,7 +5,6 @@ import { researchLesson, type ResearchEvent } from "@/lib/ai/research";
 import { requireSession } from "@/lib/auth";
 import { isLessonStyle, isTopicLevel, type Lesson } from "@/lib/schemas";
 import { db } from "@/lib/supabase";
-import { ensureCriticalQuestions } from "@/lib/critical-questions";
 import { ensureGlossary } from "@/lib/glossary";
 import { withRetry } from "@/lib/retry";
 import { ensureTopicCard } from "@/lib/topic-card";
@@ -33,8 +32,7 @@ export async function POST(_request: Request, { params }: RouteContext<"/api/top
 
   // Once the lesson is saved, build the rest in the background so it's ready
   // by the time the lesson has been read: the glossary (needed while reading)
-  // alongside the Topic Card, then the Think deeper questions that build on
-  // the card. after() is registered here, inside the request, and waits for
+  // alongside the Topic Card. after() is registered here, inside the request, and waits for
   // the stream to report the save.
   let reportSaved: (saved: boolean) => void = () => {};
   const lessonSaved = new Promise<boolean>((resolve) => (reportSaved = resolve));
@@ -42,10 +40,7 @@ export async function POST(_request: Request, { params }: RouteContext<"/api/top
     if (!(await lessonSaved)) return;
     await Promise.all([
       withRetry(() => ensureGlossary(id)).catch((error) => console.error(`background glossary ${id} failed:`, error)),
-      (async () => {
-        await withRetry(() => ensureTopicCard(id));
-        await withRetry(() => ensureCriticalQuestions(id));
-      })().catch((error) => console.error(`background card ${id} failed:`, error)),
+      withRetry(() => ensureTopicCard(id)).catch((error) => console.error(`background card ${id} failed:`, error)),
     ]);
   });
 

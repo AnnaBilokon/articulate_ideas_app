@@ -497,7 +497,7 @@ The learning side had grown too many screens, choices and extras; opening a topi
 
 - [x] 1. Today: the streak as one line (no stat tiles, no tree), no Light day button, no vocabulary, term practice, quick facts or areas blocks; "Save for later" next to Explore saves a question instantly (labelled afterwards), the 3 newest saved ones sit on Today with "Explore" (a chat replaces the saved idea) and remove
 - [x] 2. Reviews: no confidence step, no second try in the same session, Got it / Partly / Missed instead of a 0-5 score
-- [ ] 3. Topic page: clear what it is about and the one next step; lesson, quick recall and card only, with one "Talk it through" chat in place of teach-back, the tutor and Think deeper; no quiz, pretest, per-topic challenges or term practice. New topic: one field, plus your own material if you have it
+- [x] 3. Topic page: clear what it is about and the one next step; lesson, quick recall and card only, with one "Talk it through" chat in place of teach-back, the tutor and Think deeper; no quiz, pretest, per-topic challenges or term practice. New topic: one field, plus your own material if you have it
 - [ ] 4. Library: Topics, Chats and Saved; Quick facts, Discover and Challenges removed
 - [ ] 5. A map of your knowledge: topics and chats as dots, tied to the ones they share a subject with
 

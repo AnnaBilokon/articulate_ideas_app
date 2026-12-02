@@ -5,15 +5,13 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { reviewOverview } from "@/lib/reviews";
 import { MAX_USER_QUESTIONS, isTopicLevel } from "@/lib/schemas";
-import { db } from "@/lib/supabase";
 import { NewTopicForm, type NewTopicInitial } from "./new-topic-form";
 
 export default async function NewTopicPage({ searchParams }: PageProps<"/topics/new">) {
   await connection(); // Read fresh data on every visit, not once at build.
-  // Existing tags first, so "psych" doesn't sneak in next to "psychology".
-  const [{ data: tags }, review] = await Promise.all([db().from("tags").select("name").order("name"), reviewOverview()]);
+  const review = await reviewOverview();
 
-  // A Discover suggestion or a saved question opens the form filled in.
+  // A chat or a saved question opens the form filled in.
   const { title, level, q, tags: initialTags, saved } = await searchParams;
   const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? "";
   const initialLevel = first(level);
@@ -29,7 +27,7 @@ export default async function NewTopicPage({ searchParams }: PageProps<"/topics/
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-10 sm:px-6">
       <PageHeader
         title="New topic"
-        description="Name it, ask what you're curious about, and set your level."
+        description="For something you want to know well: a short lesson, a quick recall, then reviews."
         back={{ href: "/learn", label: "Today" }}
       />
       {/* Reviews are piling up: a nudge, not a block. */}
@@ -58,7 +56,7 @@ export default async function NewTopicPage({ searchParams }: PageProps<"/topics/
           </CardContent>
         </Card>
       )}
-      <NewTopicForm existingTags={(tags ?? []).map((t) => t.name)} initial={initial} />
+      <NewTopicForm initial={initial} />
     </main>
   );
 }
